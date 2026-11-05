@@ -1,0 +1,38 @@
+
+# Unity generated folders and files
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# Unity IDE and user-specific files
+.vs/
+.idea/
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Unity crash reports and profiling data
+sysinfo.txt
+*.stacktrace
+
+# Asset metadata generated outside Unity
+[Ee]xported[Oo]bjects/
+
+# OS files
+.DS_Store
+Thumbs.db

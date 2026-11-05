@@ -1,0 +1,39 @@
+# The chef's conversations. Talking to him starts at "=== start".
+# Cheat sheet (the full guide is at the top of Assets/Scripts/DialogueScript.cs):
+#   Chef: Hello!              someone says a line (no "Name:" = narration)
+#   * Option text -> place    a choice. Lines of * in a row make one menu.
+#   -> place                  jump to "=== place". "-> end" ends the chat.
+#   set flag / clear flag     remember (or forget) something for the rest of the game
+#   [flag] ...                only happens if the flag is set. [!flag] = only if it isn't.
+
+=== start
+[met_chef] -> welcome_back
+Chef: Oh! A customer! Welcome, welcome!
+Chef: Best stew this side of the waterfall, if I do say so myself.
+set met_chef
+-> menu
+
+=== welcome_back
+Chef: Back again? Hungry, I hope.
+-> menu
+
+=== menu
+Chef: What can I do for you?
+* What's in the stew? -> ingredients
+* [!got_stew] Could I have a bowl? -> stew
+* [got_stew] That stew was amazing. -> compliment
+* Nothing, just passing through.
+Chef: Mind the torches on your way out!
+
+=== ingredients
+Chef: Mushrooms, river fish, and a pinch of... no, no. A chef never tells.
+-> menu
+
+=== stew
+Chef: For you? Of course!
+The chef ladles out a steaming bowl of stew.
+set got_stew
+Chef: Careful, it's hot.
+
+=== compliment
+Chef: Ha! You flatter me. Come back any time. -> end
