@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Fades a light and/or a particle effect in at night and out by day (see DayNightCycle).
-// The fireflies, the pond's glow and the slime's glow use it. Put it on the same object as the
+// The fireflies and the pond's glow use it. Put it on the same object as the
 // Light or ParticleSystem.
 public class NightOnly : MonoBehaviour
 {

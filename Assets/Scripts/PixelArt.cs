@@ -329,46 +329,6 @@ public static class PixelArt
         return image;
     }
 
-    // A slime (a nod to Dragon Quest): a round blob with a little point on top, a shine, eyes and a smile.
-    // 'squashed' gives the flattened frame of its bounce. Row 0 is left empty for the outline under it.
-    public static PixelImage Slime(Color body, bool squashed)
-    {
-        var image = new PixelImage(16, 16);
-        float rx = squashed ? 7f : 5.5f, ry = squashed ? 4.5f : 6f; // squashed = wider and shorter
-        float cx = 8f, cy = 1f + ry;                                 // the bottom sits on row 1
-        Color dark = Shade(body, 0.7f);
-        Color light = Color.Lerp(body, Color.white, 0.35f);
-
-        for (int y = 1; y < image.Height; y++)
-            for (int x = 0; x < image.Width; x++)
-            {
-                float dx = (x + 0.5f - cx) / rx, dy = (y + 0.5f - cy) / ry;
-                if (dx * dx + dy * dy >= 1f) continue;
-                // Darker underneath, lighter on the upper left, as if lit from above.
-                image[x, y] = dy < -0.45f ? dark : dx < -0.1f && dy > 0.2f ? light : body;
-            }
-
-        int middle = Mathf.RoundToInt(cy);
-        int top = Mathf.RoundToInt(cy + ry);
-        if (!squashed)
-        {
-            // The little point on top, curling to one side.
-            image[7, top] = body;
-            image[8, top] = body;
-            image[8, top + 1] = body;
-        }
-
-        Color32 white = Color.white, black = new Color(0.08f, 0.08f, 0.14f);
-        image[5, middle + 2] = image[6, middle + 2] = white;              // shine
-        image[6, middle] = image[6, middle + 1] = black;                  // left eye
-        image[9, middle] = image[9, middle + 1] = black;                  // right eye
-        image[7, middle - 2] = image[8, middle - 2] = black;              // smile...
-        image[6, middle - 1] = image[9, middle - 1] = black;              // ...curving up at the ends
-
-        AddOutline(image);
-        return image;
-    }
-
     // A wooden torch post with an iron bowl on top for the flame to sit in.
     public static PixelImage TorchPost(Color wood)
     {

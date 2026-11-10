@@ -102,28 +102,6 @@ public static class SampleSceneBuilder
         var playerController = player.AddComponent<PlayerController>();
         playerController.sprite = playerSprite;
 
-        // --- A slime party member that follows one step behind you, Dragon Quest style ---
-        var slime = new GameObject("Slime");
-        slime.transform.position = new Vector3(0.5f, 0f, -0.5f); // the tile behind the player
-        var slimeSprite = slime.AddComponent<SlimeSprite>();
-        slimeSprite.footPadding = 1;
-        slimeSprite.quad = CreateQuad(slime.transform, spriteMaterial);
-        slimeSprite.Refresh();
-        var follower = slime.AddComponent<PartyFollower>();
-        follower.leader = playerController;
-        follower.sprite = slimeSprite;
-        // It glows softly, so a little pool of blue light follows you around at night
-        // (and gives the hero a blue rim light from behind).
-        var slimeGlow = new GameObject("Glow").AddComponent<Light>();
-        slimeGlow.transform.SetParent(slime.transform, false);
-        slimeGlow.transform.localPosition = new Vector3(0f, 0.6f, 0f);
-        slimeGlow.type = LightType.Point;
-        slimeGlow.color = new Color(0.4f, 0.8f, 1f);
-        slimeGlow.intensity = 1.2f;
-        slimeGlow.range = 3f;
-        slimeGlow.shadows = LightShadows.None;
-        slimeGlow.gameObject.AddComponent<NightOnly>();
-
         // --- A chef NPC who wanders around near a torch (see NpcWander and NpcCreator) ---
         var chefSheet = AssetDatabase.LoadAssetAtPath<Texture2D>(ChefSheetPath);
         if (chefSheet)
