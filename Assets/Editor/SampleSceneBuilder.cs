@@ -36,38 +36,9 @@ public static class SampleSceneBuilder
         flameMaterial.SetFloat("_Glow", 4f);        // brighter than white, so Bloom picks it up
         flameMaterial.SetFloat("_RimStrength", 0f); // it's the light source, so no rim
 
-        // --- Night sky: generated pixel-art skybox ---
-        var sky = new GameObject("Sky").AddComponent<PixelSky>();
-        sky.shader = Shader.Find("Skybox/PixelSky");
-        sky.moon = false; // the day/night cycle moves its own moon across the sky
-        sky.Refresh();
+        CreateSkyAndLighting();
 
-        // --- Lighting: one directional light that's the sun by day and the moon by night ---
-        var skyLight = new GameObject("Sun and Moon").AddComponent<Light>();
-        skyLight.type = LightType.Directional;
-        skyLight.shadows = LightShadows.Soft;
-        skyLight.shadowStrength = 0.75f; // shadows aren't pitch black
-        RenderSettings.sun = skyLight;
-        RenderSettings.ambientMode = AmbientMode.Flat;
-
-        // Haze: distant things fade into the sky's horizon color, which hides the edge of the world.
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogStartDistance = 25f;
-        RenderSettings.fogEndDistance = 65f;
-
-        // --- Day and night: moves the sun and moon, and sets the light, ambient, fog and sky to match ---
-        var cycle = new GameObject("Day Night Cycle").AddComponent<DayNightCycle>();
-        cycle.skyLight = skyLight;
-        cycle.sky = sky;
-        cycle.Apply();
-
-        // --- Ground ---
-        var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        ground.name = "Ground";
-        ground.transform.localScale = new Vector3(10f, 1f, 10f); // 100 x 100 units
-        ground.GetComponent<MeshRenderer>().sharedMaterial = groundMaterial;
-        ground.AddComponent<SurfaceTexture>();
+        CreateGround(groundMaterial);
 
         // Spots already used, so rocks and trees don't land on torches (or each other).
         Vector2[] torchSpots = { new(-1.5f, 2.5f), new(4.5f, -0.5f), new(-4.5f, -2.5f), new(1.5f, 7.5f), new(8.5f, 4.5f), new(-8.5f, 5.5f) };
@@ -84,23 +55,7 @@ public static class SampleSceneBuilder
         Mountain.Create(mountainCorner);
         taken.AddRange(Mountain.Footprint(mountainCorner));
 
-        // --- Player: the hero sprite sheet if there is one, otherwise the generated character ---
-        var player = new GameObject("Player");
-        player.transform.position = new Vector3(0.5f, 0f, 0.5f); // middle of a tile
-        PixelSprite playerSprite;
-        var heroSheet = AssetDatabase.LoadAssetAtPath<Texture2D>(HeroSheetPath);
-        if (heroSheet)
-        {
-            var hero = player.AddComponent<SpriteSheetCharacter>();
-            hero.sheet = heroSheet;
-            hero.footPadding = 1;
-            playerSprite = hero;
-        }
-        else playerSprite = player.AddComponent<CharacterSprite>();
-        playerSprite.quad = CreateQuad(player.transform, spriteMaterial);
-        playerSprite.Refresh(); // redraw now that its settings are filled in
-        var playerController = player.AddComponent<PlayerController>();
-        playerController.sprite = playerSprite;
+        PlayerController player = CreatePlayer(new Vector3(0.5f, 0f, 0.5f), spriteMaterial);
 
         // --- A chef NPC who wanders around near a torch (see NpcWander and NpcCreator) ---
         var chefSheet = AssetDatabase.LoadAssetAtPath<Texture2D>(ChefSheetPath);
@@ -155,28 +110,7 @@ public static class SampleSceneBuilder
         var torches = new GameObject("Torches").transform;
         foreach (var spot in torchSpots) CreateTorch(torches, new Vector3(spot.x, 0f, spot.y), spriteMaterial, flameMaterial);
 
-        // --- Post processing: tilt-shift depth of field, bloom, vignette, color grading ---
-        var volume = new GameObject("Global Volume").AddComponent<Volume>();
-        volume.isGlobal = true;
-        volume.sharedProfile = CreateVolumeProfile();
-
-        // --- Camera: perspective with a narrow field of view, which flattens the 3D a bit ---
-        var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
-        var cam = cameraObject.AddComponent<Camera>();
-        cam.fieldOfView = 25f;
-        cam.nearClipPlane = 0.3f;
-        cam.farClipPlane = 300f;
-        cam.clearFlags = CameraClearFlags.Skybox; // the Night Sky object provides the skybox
-        cam.backgroundColor = new Color(0.55f, 0.7f, 0.85f);
-        cameraObject.AddComponent<AudioListener>();
-        var cameraData = cam.GetUniversalAdditionalCameraData();
-        cameraData.renderPostProcessing = true;
-        cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-        var cameraController = cameraObject.AddComponent<CameraController>();
-        cameraController.target = player.transform;
-        cameraController.volume = volume;
-        cameraController.SnapToTarget();
-
+        CreateCamera(player.transform, CreateVolumeProfile());
         CreatePauseMenu();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -185,6 +119,92 @@ public static class SampleSceneBuilder
             .Prepend(new EditorBuildSettingsScene(ScenePath, true))
             .ToArray();
         Debug.Log($"Built {ScenePath}. Press Play!");
+    }
+
+    // ---------- The pieces every scene needs (also used by Tools > 2D-HD > New Map) ----------
+
+    // A generated pixel-art sky, one light that's the sun by day and the moon by night, fog, and the
+    // DayNightCycle that moves them all.
+    internal static void CreateSkyAndLighting()
+    {
+        var sky = new GameObject("Sky").AddComponent<PixelSky>();
+        sky.shader = Shader.Find("Skybox/PixelSky");
+        sky.moon = false; // the day/night cycle moves its own moon across the sky
+        sky.Refresh();
+
+        var skyLight = new GameObject("Sun and Moon").AddComponent<Light>();
+        skyLight.type = LightType.Directional;
+        skyLight.shadows = LightShadows.Soft;
+        skyLight.shadowStrength = 0.75f; // shadows aren't pitch black
+        RenderSettings.sun = skyLight;
+        RenderSettings.ambientMode = AmbientMode.Flat;
+
+        // Haze: distant things fade into the sky's horizon color, which hides the edge of the world.
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogStartDistance = 25f;
+        RenderSettings.fogEndDistance = 65f;
+
+        var cycle = new GameObject("Day Night Cycle").AddComponent<DayNightCycle>();
+        cycle.skyLight = skyLight;
+        cycle.sky = sky;
+        cycle.Apply();
+    }
+
+    // Flat grass ground, 100 x 100 units, centered on the origin.
+    internal static void CreateGround(Material groundMaterial)
+    {
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ground.name = "Ground";
+        ground.transform.localScale = new Vector3(10f, 1f, 10f);
+        ground.GetComponent<MeshRenderer>().sharedMaterial = groundMaterial;
+        ground.AddComponent<SurfaceTexture>();
+    }
+
+    // The player: the hero sprite sheet if there is one, otherwise the generated character.
+    internal static PlayerController CreatePlayer(Vector3 position, Material spriteMaterial)
+    {
+        var player = new GameObject("Player");
+        player.transform.position = position; // keep it on a tile center (x.5, z.5)
+        PixelSprite playerSprite;
+        var heroSheet = AssetDatabase.LoadAssetAtPath<Texture2D>(HeroSheetPath);
+        if (heroSheet)
+        {
+            var hero = player.AddComponent<SpriteSheetCharacter>();
+            hero.sheet = heroSheet;
+            hero.footPadding = 1;
+            playerSprite = hero;
+        }
+        else playerSprite = player.AddComponent<CharacterSprite>();
+        playerSprite.quad = CreateQuad(player.transform, spriteMaterial);
+        playerSprite.Refresh(); // redraw now that its settings are filled in
+        var controller = player.AddComponent<PlayerController>();
+        controller.sprite = playerSprite;
+        return controller;
+    }
+
+    // The post-processing volume (tilt-shift blur, bloom...) and the camera that follows the player.
+    internal static void CreateCamera(Transform target, VolumeProfile profile)
+    {
+        var volume = new GameObject("Global Volume").AddComponent<Volume>();
+        volume.isGlobal = true;
+        volume.sharedProfile = profile;
+
+        // Perspective with a narrow field of view, which flattens the 3D a bit.
+        var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
+        var cam = cameraObject.AddComponent<Camera>();
+        cam.fieldOfView = 25f;
+        cam.nearClipPlane = 0.3f;
+        cam.farClipPlane = 300f;
+        cam.clearFlags = CameraClearFlags.Skybox; // the Sky object provides the skybox
+        cameraObject.AddComponent<AudioListener>();
+        var cameraData = cam.GetUniversalAdditionalCameraData();
+        cameraData.renderPostProcessing = true;
+        cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        var cameraController = cameraObject.AddComponent<CameraController>();
+        cameraController.target = target;
+        cameraController.volume = volume;
+        cameraController.SnapToTarget();
     }
 
     // Everything uses the PixelLit shader (Assets/Shaders/PixelLit.shader): lighting in flat
@@ -276,7 +296,7 @@ public static class SampleSceneBuilder
         return renderer;
     }
 
-    static VolumeProfile CreateVolumeProfile()
+    internal static VolumeProfile CreateVolumeProfile()
     {
         var profile = ScriptableObject.CreateInstance<VolumeProfile>();
         AssetDatabase.CreateAsset(profile, "Assets/Settings/OverworldVolumeProfile.asset");
@@ -313,7 +333,7 @@ public static class SampleSceneBuilder
         return profile;
     }
 
-    static void CreatePauseMenu()
+    internal static void CreatePauseMenu()
     {
         new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
 

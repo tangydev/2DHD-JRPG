@@ -61,8 +61,8 @@ public static class Mountain
         mountain.transform.position = new Vector3(corner.x, 0f, corner.y);
         var terrain = mountain.AddComponent<TileTerrain>();
         terrain.rows = (string[])Rows.Clone();
-        terrain.tops = Part("Grass", mountain.transform, grass, SurfaceTexture.Pattern.Grass, new Color(0.35f, 0.6f, 0.3f));
-        terrain.ramps = Part("Ramps", mountain.transform, grass, SurfaceTexture.Pattern.Dirt, new Color(0.5f, 0.38f, 0.25f));
+        terrain.grass = Part("Grass", mountain.transform, grass, SurfaceTexture.Pattern.Grass, new Color(0.35f, 0.6f, 0.3f));
+        terrain.dirt = Part("Ramps", mountain.transform, grass, SurfaceTexture.Pattern.Dirt, new Color(0.5f, 0.38f, 0.25f));
         terrain.cliffs = Part("Cliffs", mountain.transform, rock, SurfaceTexture.Pattern.Stone, new Color(0.5f, 0.5f, 0.55f));
         terrain.Rebuild();
 

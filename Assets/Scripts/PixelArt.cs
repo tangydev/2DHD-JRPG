@@ -222,7 +222,6 @@ public static class PixelArt
     public static PixelImage PondShape(int width, int height, int seed)
     {
         var random = new System.Random(seed);
-        var image = new PixelImage(width, height);
         float bump1 = random.Next(100), bump2 = random.Next(100);
 
         // 1. Which pixels are water. The 3-pixel margin leaves room for the bank.
@@ -239,9 +238,18 @@ public static class PixelArt
                 water[x, y] = dx * dx + dy * dy < edge * edge;
             }
 
+        return WaterShape(water);
+    }
+
+    // Turns a map of which pixels are water into a shape for the PixelWater shader: the distance from
+    // the shore for each water pixel, and a muddy bank on the dry pixels within 2 of the water.
+    public static PixelImage WaterShape(bool[,] water)
+    {
+        int width = water.GetLength(0), height = water.GetLength(1);
+        var image = new PixelImage(width, height);
         bool IsWater(int x, int y) => x >= 0 && y >= 0 && x < width && y < height && water[x, y];
 
-        // 2. For water: the distance to the nearest dry pixel. For dry land: is water within 2 pixels (the bank)?
+        // For water: the distance to the nearest dry pixel. For dry land: is water within 2 pixels (the bank)?
         for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
             {

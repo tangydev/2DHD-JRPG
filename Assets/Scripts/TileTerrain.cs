@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 // The four corner heights of one tile. Flat tiles have all four the same; ramps are higher on one side.
 public struct TileCorners
@@ -46,12 +47,16 @@ public class TileTerrain : MonoBehaviour
 {
     [Tooltip("The map, top row = north. See the comment at the top of TileTerrain.cs for the symbols.")]
     public string[] rows = { "...", ".1.", "..." };
+    [Tooltip("Optional: what each tile's ground is made of, laid out like Rows. g = grass, d = dirt, " +
+             "s = stone floor, w = water (drawn by PaintedMap). Anything else: grass on flat tiles, dirt on ramps.")]
+    public string[] surfaces = { };
     public float levelHeight = 1f;
 
     [Header("Parts (each has a MeshFilter, MeshRenderer and SurfaceTexture)")]
-    public MeshFilter tops;   // grass on the plateaus, plus a grassy fringe over each cliff edge
-    public MeshFilter ramps;  // dirt on the ramps
-    public MeshFilter cliffs; // stone on the cliff faces
+    [FormerlySerializedAs("tops")] public MeshFilter grass; // grass tops, plus a grassy fringe over their cliff edges
+    [FormerlySerializedAs("ramps")] public MeshFilter dirt; // ramps, dirt paths, and the bed under water
+    public MeshFilter stoneFloor;                            // paved stone (town squares, floors)
+    public MeshFilter cliffs;                                // stone cliff faces
 
     static readonly List<TileTerrain> active = new();
     public static IReadOnlyList<TileTerrain> Active => active;
@@ -178,6 +183,15 @@ public class TileTerrain : MonoBehaviour
         return x >= 0 && x < row.Length ? row[x] : '.';
     }
 
+    // What the ground at a tile is made of: 'g' grass, 'd' dirt, 's' stone floor or 'w' water.
+    char Ground(int x, int z, bool isRamp)
+    {
+        int row = depth - 1 - z; // like Rows, the top row is the north edge
+        bool onMap = surfaces != null && row >= 0 && row < surfaces.Length && x >= 0 && x < surfaces[row].Length;
+        char c = onMap ? surfaces[row][x] : '.';
+        return c == 'g' || c == 'd' || c == 's' || c == 'w' ? c : isRamp ? 'd' : 'g';
+    }
+
     float FlatHeight(int x, int z)
     {
         char c = Symbol(x, z);
@@ -225,8 +239,9 @@ public class TileTerrain : MonoBehaviour
     void BuildMeshes()
     {
         DestroyMeshes();
-        var top = new MeshBuilder();
-        var ramp = new MeshBuilder();
+        var grassTops = new MeshBuilder();
+        var dirtTops = new MeshBuilder();
+        var stoneTops = new MeshBuilder();
         var cliff = new MeshBuilder();
 
         for (int z = 0; z < depth; z++)
@@ -234,9 +249,13 @@ public class TileTerrain : MonoBehaviour
             {
                 TileCorners c = corners[x, z];
                 bool isRamp = Uphill(Symbol(x, z)) != Vector2Int.zero;
+                char ground = Ground(x, z, isRamp);
+                MeshBuilder top = ground == 's' ? stoneTops : ground == 'g' ? grassTops : dirtTops; // water has a dirt bed
 
-                // The surface you walk on. Plain ground is skipped: the ground plane is already there.
-                if (c.Highest > 0f) (isRamp ? ramp : top).AddTile(x, z, c);
+                // The surface you walk on. Plain grass at ground level is skipped: the ground plane is
+                // already there. Anything else at ground level sits a hair above it, so they don't flicker.
+                if (c.Highest > 0f) top.AddTile(x, z, c);
+                else if (ground != 'g') top.AddTile(x, z, TileCorners.Flat(0.01f));
 
                 // A cliff wherever this tile is higher than its neighbor along their shared edge.
                 foreach (Vector2Int d in Directions)
@@ -247,7 +266,7 @@ public class TileTerrain : MonoBehaviour
                     EdgeEnds(x, z, d, out Vector3 a, out Vector3 b);
                     cliff.AddWall(a, b, theirs, cliffTop, d);
 
-                    // A fringe of grass hanging over the top of plateau cliffs, 2 or 3 pixels deep.
+                    // A fringe of the top's surface (grass, dirt...) hanging over plateau cliffs, 2 or 3 pixels deep.
                     if (isRamp) continue;
                     float fringe = (((x + z + d.x * 3 + d.y * 5) & 1) == 0 ? 2f : 3f) / PixelSprite.PixelsPerUnit;
                     Vector3 outward = new Vector3(d.x, 0f, d.y) * 0.01f; // just in front of the stone
@@ -255,8 +274,9 @@ public class TileTerrain : MonoBehaviour
                 }
             }
 
-        Assign(tops, top.ToMesh("Terrain Tops"));
-        Assign(ramps, ramp.ToMesh("Terrain Ramps"));
+        Assign(grass, grassTops.ToMesh("Terrain Grass"));
+        Assign(dirt, dirtTops.ToMesh("Terrain Dirt"));
+        Assign(stoneFloor, stoneTops.ToMesh("Terrain Stone Floor"));
         Assign(cliffs, cliff.ToMesh("Terrain Cliffs"));
     }
 

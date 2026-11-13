@@ -5,6 +5,7 @@ using UnityEngine;
 //    with a muddy bank is generated to fit, flat along the back edge so it can sit against a cliff.
 //    In Play mode it blocks the tiles it covers, so you can't walk on water.
 //  - Waterfall: stand the Quad upright. The shader animates the falling water; nothing is generated.
+//  - Painted water (see PaintedMap) hands over its own shape with UseShape instead.
 [ExecuteAlways, RequireComponent(typeof(MeshRenderer))]
 public class WaterSurface : MonoBehaviour
 {
@@ -16,10 +17,18 @@ public class WaterSurface : MonoBehaviour
 
     Texture2D shape;
     GameObject blockers;
+    PixelImage givenShape; // from UseShape; otherwise a pond is generated from the seed
     bool dirty;
 
     // Call this after changing settings from code, so it gets regenerated.
     public void Refresh() => dirty = true;
+
+    // Use this shape (made with PixelArt.WaterShape) instead of generating a pond. Applies right away.
+    public void UseShape(PixelImage image)
+    {
+        givenShape = image;
+        Apply();
+    }
 
     void OnEnable() => Apply();
     void OnValidate() => dirty = true; // applied in Update, see PixelSprite.OnValidate
@@ -44,7 +53,7 @@ public class WaterSurface : MonoBehaviour
 
         if (kind == Kind.Pond)
         {
-            PixelImage image = PixelArt.PondShape(width, height, seed);
+            PixelImage image = givenShape ?? PixelArt.PondShape(width, height, seed);
             shape = PixelArt.ToTexture(image);
             block.SetTexture("_BaseMap", shape);
             if (Application.isPlaying) BlockWaterTiles(image);
@@ -67,7 +76,7 @@ public class WaterSurface : MonoBehaviour
                 // A Quad's local position runs from -0.5 to 0.5, so this is the tile's center in the world.
                 var local = new Vector3((tx + 0.5f) * ppu / image.Width - 0.5f, (ty + 0.5f) * ppu / image.Height - 0.5f, 0f);
                 Vector3 center = transform.TransformPoint(local);
-                blockers.AddComponent<BoxCollider>().center = new Vector3(center.x, 0.5f, center.z);
+                blockers.AddComponent<BoxCollider>().center = center + Vector3.up * 0.5f; // standing on the water
             }
     }
 
