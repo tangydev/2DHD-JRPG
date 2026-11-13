@@ -8,6 +8,8 @@ using UnityEngine;
 //   rows:    Down, Down-Left, Left, Up-Left, Up, Up-Right, Right, Down-Right
 public class SpriteSheetCharacter : PixelSprite
 {
+    protected override bool FadesNearPlayer => false; // characters stay solid, so the player and party are always visible
+
     // Listed counterclockwise starting from Right, the same order angles go in math (0 deg = right, 90 deg = up).
     public enum Facing { Right, UpRight, Up, UpLeft, Left, DownLeft, Down, DownRight }
 

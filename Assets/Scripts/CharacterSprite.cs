@@ -8,6 +8,8 @@ using UnityEngine;
 // and "Save Sprite Sheet PNG".
 public class CharacterSprite : PixelSprite
 {
+    protected override bool FadesNearPlayer => false; // characters stay solid, so the player and party are always visible
+
     [Header("Colors")]
     public Color hair = new(0.45f, 0.25f, 0.12f);
     public Color skin = new(1f, 0.8f, 0.65f);

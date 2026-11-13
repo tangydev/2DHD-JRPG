@@ -10,7 +10,6 @@ using UnityEngine;
 // It walks "the dumb way", like RuneScape NPCs: each step heads straight for the goal, and if something
 // is in the way it gives up and rests where it is. That keeps it inside its area with no pathfinding needed.
 // It has no collider, so the player can walk right through it (like the party follower).
-[DefaultExecutionOrder(10)] // after PlayerController, so we slide in step with its tick
 public class NpcWander : MonoBehaviour
 {
     [Tooltip("This NPC's sprite. Found automatically if it's on the same GameObject.")]
@@ -23,7 +22,6 @@ public class NpcWander : MonoBehaviour
     // Set while something needs it to hold still, like a conversation (see TalkTo). It finishes its step, then waits.
     public bool Paused { get; set; }
 
-    PlayerController clock;      // the player keeps the game's tick, so everyone steps in time together
     Vector2Int home, tile, goal; // where it lives, where it stands, where it's headed
     Vector3 from, to;            // the step we're sliding through right now
 
@@ -34,13 +32,12 @@ public class NpcWander : MonoBehaviour
         from = to = PlayerController.TileCenter(tile);
         transform.position = to;
 
-        clock = FindFirstObjectByType<PlayerController>();
-        if (clock) clock.Ticked += OnTick;
+        GameClock.Ticked += OnTick; // the shared clock, so everyone steps in time together
     }
 
     void OnDestroy()
     {
-        if (clock) clock.Ticked -= OnTick;
+        GameClock.Ticked -= OnTick;
     }
 
     // One game tick: maybe pick somewhere new to go, then take one step toward it.
@@ -77,11 +74,10 @@ public class NpcWander : MonoBehaviour
 
     void Update()
     {
-        if (!clock) return;
         // Slide from tile to tile over the tick, exactly the way the player does.
-        transform.position = Vector3.Lerp(from, to, clock.TickProgress);
+        transform.position = Vector3.Lerp(from, to, GameClock.TickProgress);
         // The sprite works out which way to face from this, relative to the camera, just like the hero.
-        if (sprite) sprite.SetVelocity((to - from) / clock.tickLength);
+        if (sprite) sprite.SetVelocity((to - from) / GameClock.TickLength);
     }
 
     // Shows the wander area as a yellow box in the Scene view while this NPC is selected.

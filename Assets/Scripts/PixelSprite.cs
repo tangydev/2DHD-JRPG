@@ -38,6 +38,11 @@ public abstract class PixelSprite : MonoBehaviour
     Rect shownUV;
     Vector2 size; // in world units
     bool dirty;
+    float opacity = 1f; // 1 = solid, lower = see-through because the player is close
+
+    // Trees, torches and the like turn see-through when the player walks close, so they never hide them.
+    // Characters (the player, party members, NPCs) override this to stay solid. Settings are on the CameraController.
+    protected virtual bool FadesNearPlayer => true;
 
     // Subclasses build their texture(s) here using MakeTexture(), then call Show().
     protected abstract void Generate();
@@ -147,6 +152,8 @@ public abstract class PixelSprite : MonoBehaviour
         // one pixel, so it's a hair in front of it.
         block.SetFloat("_StandUp", faceCamera ? 1f : 0f);
         block.SetFloat("_RaisedBy", attachTo ? raised + 1f / PixelsPerUnit : 0f);
+        UpdateOpacity();
+        block.SetFloat("_Fade", opacity);
         quad.SetPropertyBlock(block);
 
         // Stand the quad on its bottom edge (its center is half its height up).
@@ -173,6 +180,25 @@ public abstract class PixelSprite : MonoBehaviour
         Vector3 shadowFeet = attachTo ? attachTo.transform.position + Vector3.up * raised : transform.position;
         shadow.transform.SetPositionAndRotation(shadowFeet + fixedRotation * Vector3.up * centerHeight, fixedRotation);
         shadow.transform.localScale = new Vector3(flipX ? -size.x : size.x, size.y, 1f);
+    }
+
+    // Glides toward see-through while the player is within the camera's fade radius, and back to solid after.
+    void UpdateOpacity()
+    {
+        if (attachTo) { opacity = attachTo.opacity; return; } // a torch's flame fades with its torch
+
+        CameraController cam = CameraController.Current;
+        if (!Application.isPlaying || !FadesNearPlayer || !cam || !cam.target) { opacity = 1f; return; }
+
+        Vector3 offset = transform.position - cam.target.position;
+        offset.y = 0f;
+        // 0 at the edge of the radius, 1 at half the radius or closer.
+        float closeness = Mathf.InverseLerp(cam.fadeRadius, cam.fadeRadius * 0.5f, offset.magnitude);
+        // Optionally only fade things between the camera and the player (the ones that could hide them).
+        if (cam.fadeOnlyInFront && Vector3.Dot(offset, cam.transform.forward) > 0f) closeness = 0f;
+
+        float targetOpacity = Mathf.Lerp(1f, cam.fadedOpacity, closeness);
+        opacity = Mathf.MoveTowards(opacity, targetOpacity, Time.deltaTime / Mathf.Max(cam.fadeTime, 0.01f));
     }
 
     void Regenerate()

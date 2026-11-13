@@ -301,13 +301,16 @@ public static class SampleSceneBuilder
         var profile = ScriptableObject.CreateInstance<VolumeProfile>();
         AssetDatabase.CreateAsset(profile, "Assets/Settings/OverworldVolumeProfile.asset");
 
-        // Bokeh DoF blurs things nearer AND farther than the focus distance. With a tilted camera
-        // that means the top and bottom of the screen blur: the tilt-shift look.
+        // Gaussian DoF only blurs things FARTHER than gaussianStart. CameraController keeps that just behind
+        // the player, so the distance goes soft (top of the screen, with the tilted camera) while the player
+        // never blurs. (Bokeh mode would also blur things near the camera, the full tilt-shift look.)
         var dof = profile.Add<DepthOfField>(true);
-        dof.mode.value = DepthOfFieldMode.Bokeh;
-        dof.focusDistance.value = 12f; // CameraController keeps this on the player
-        dof.focalLength.value = 90f;   // higher = stronger blur
-        dof.aperture.value = 5.6f;     // lower = stronger blur
+        dof.mode.value = DepthOfFieldMode.Gaussian;
+        dof.gaussianStart.value = 16f;     // CameraController moves these every frame
+        dof.gaussianEnd.value = 40f;
+        dof.gaussianMaxRadius.value = 1.5f; // the strongest blur Gaussian mode allows
+        dof.highQualitySampling.value = true;
+        dof.focusDistance.value = 12f;
 
         var bloom = profile.Add<Bloom>(true);
         bloom.threshold.value = 1.3f;  // only really bright things glow (flames), not every lit sprite

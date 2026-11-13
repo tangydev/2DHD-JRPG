@@ -30,6 +30,8 @@ Shader "2DHD/PixelLit"
         [HideInInspector] _StandUp ("Stand Up", Float) = 1
         // How far up another sprite this one sits, along its lean (0 = on the ground). PixelSprite sets this.
         [HideInInspector] _RaisedBy ("Raised By", Float) = 0
+        // 1 = solid, lower = see-through (a dither pattern skips some pixels). PixelSprite sets this.
+        [HideInInspector] _Fade ("Fade", Float) = 1
     }
 
     SubShader
@@ -57,6 +59,7 @@ Shader "2DHD/PixelLit"
             float4 _ArtSize;
             half _StandUp;
             float _RaisedBy;
+            half _Fade;
         CBUFFER_END
 
         // Declares _BaseMap and the Alpha() helper that URP's shadow and depth passes use.
@@ -68,6 +71,16 @@ Shader "2DHD/PixelLit"
         // exactly the same, but it hides and gets hidden like a real standing figure: its feet are as far
         // away as the ground they stand on, and its head is closer, so it rises above a ledge behind it.
         // (Shadows are unaffected: they come from the shadow twin, which uses the ShadowCaster pass.)
+        // See-through without real transparency: skip some of the pixels in a 4x4 checker-like pattern
+        // ("dithering"). At _Fade 0.5 every other pixel is drawn, so you see through the gaps. The sprite stays
+        // alpha-clipped, so it still sorts correctly against everything else. positionCS is the screen pixel.
+        static const half Dither4x4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+        void FadeClip(float4 positionCS)
+        {
+            uint2 p = uint2(positionCS.xy) % 4;
+            clip(_Fade - (Dither4x4[p.y * 4 + p.x] + 0.5) / 16.0);
+        }
+
         float4 StandingDepth(float4 positionCS, float3 positionWS)
         {
         #if defined(_WORLD_PIXELS)
@@ -226,6 +239,8 @@ Shader "2DHD/PixelLit"
 
             half4 frag(Varyings input) : SV_Target
             {
+                FadeClip(input.positionCS); // see-through when near the player (PixelSprite)
+
                 // Always use the side facing the camera (sprites are double-sided, and flipped ones face backwards).
                 float3 normalWS = normalize(input.normalWS);
                 if (dot(normalWS, GetWorldSpaceNormalizeViewDir(input.positionWS)) < 0) normalWS = -normalWS;
@@ -327,7 +342,7 @@ Shader "2DHD/PixelLit"
 
             HLSLPROGRAM
             #pragma vertex SpriteDepthOnlyVertex
-            #pragma fragment DepthOnlyFragment
+            #pragma fragment SpriteDepthOnlyFragment
             #pragma shader_feature_local _WORLD_PIXELS
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
 
@@ -337,6 +352,13 @@ Shader "2DHD/PixelLit"
                 Varyings output = DepthOnlyVertex(input);
                 output.positionCS = StandingDepth(output.positionCS, TransformObjectToWorld(input.positionOS.xyz));
                 return output;
+            }
+
+            // Skip the same pixels as the color pass, so blur and shadows-in-corners see through faded sprites too.
+            half SpriteDepthOnlyFragment(Varyings input) : SV_TARGET
+            {
+                FadeClip(input.positionCS);
+                return DepthOnlyFragment(input);
             }
             ENDHLSL
         }
@@ -350,7 +372,7 @@ Shader "2DHD/PixelLit"
 
             HLSLPROGRAM
             #pragma vertex SpriteDepthNormalsVertex
-            #pragma fragment DepthNormalsFragment
+            #pragma fragment SpriteDepthNormalsFragment
             #pragma shader_feature_local _WORLD_PIXELS
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthNormalsPass.hlsl"
 
@@ -359,6 +381,20 @@ Shader "2DHD/PixelLit"
                 Varyings output = DepthNormalsVertex(input);
                 output.positionCS = StandingDepth(output.positionCS, TransformObjectToWorld(input.positionOS.xyz));
                 return output;
+            }
+
+            void SpriteDepthNormalsFragment(Varyings input, out half4 outNormalWS : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+            #endif
+            )
+            {
+                FadeClip(input.positionCS);
+            #ifdef _WRITE_RENDERING_LAYERS
+                DepthNormalsFragment(input, outNormalWS, outRenderingLayers);
+            #else
+                DepthNormalsFragment(input, outNormalWS);
+            #endif
             }
             ENDHLSL
         }

@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 // RuneScape-style movement: left-click a tile and the player walks there, one tile per game tick.
 //  - The world is a grid of 1x1 tiles. Tile (x, z) covers x..x+1, z..z+1, and its center is (x+0.5, z+0.5).
 //    Tiles can be raised (see TileTerrain): you walk up ramps, but can't step up or off a cliff.
-//  - The game "ticks" every 0.3 seconds. On each tick the player steps one tile along its path.
+//  - The game "ticks" every 0.3 seconds (see GameClock). On each tick the player steps one tile along its path.
 //    Between ticks we just slide smoothly from the old tile to the new one, so it looks fluid.
 //  - A tile is blocked if a collider (tree trunk, rock...) sits on it. Paths are found with
 //    breadth-first search, which spreads out from the player one step at a time until it hits the goal.
@@ -14,8 +14,6 @@ using UnityEngine.InputSystem;
 //    and then interacts with it (see Interactable).
 public class PlayerController : MonoBehaviour
 {
-    [Tooltip("Seconds per game tick. The player moves one tile per tick.")]
-    public float tickLength = 0.3f;
     [Tooltip("Any character sprite (SpriteSheetCharacter, CharacterSprite...). It's told how we move so it can animate.")]
     public PixelSprite sprite;
     [Tooltip("Give up searching after this many tiles, so a click on an unreachable spot can't freeze the game.")]
@@ -31,17 +29,15 @@ public class PlayerController : MonoBehaviour
     };
 
     // Raised once per game tick, after we've (maybe) stepped. Party followers listen for it.
-    public event System.Action Ticked;
+    public event System.Action Stepped;
     // Raised when a click sends us somewhere new. Anything that should stop when we walk off (like dialogue) listens for it.
     public event System.Action StartedWalking;
     public Vector2Int Tile => WorldToTile(to);           // the tile the game counts us as standing on
     public Vector2Int PreviousTile => WorldToTile(from); // where we were the tick before
-    public float TickProgress => tickTimer / tickLength;  // how far through the current step, 0 to 1
 
     static readonly Collider[] hits = new Collider[1];
     readonly Queue<Vector2Int> path = new();
     Vector3 from, to;      // the step we're sliding through right now
-    float tickTimer;
     TileMarker destination; // a four-corner box on the tile we're headed to
     TileMarker trueTile;    // an outline on the tile the game counts us as standing on
     float stillTime;        // seconds since we last moved
@@ -66,6 +62,12 @@ public class PlayerController : MonoBehaviour
         // so any terrain has read its map and knows how high that tile is.
         from = to = TileCenter(WorldToTile(transform.position));
         transform.position = to;
+        GameClock.Ticked += Tick;
+    }
+
+    void OnDestroy()
+    {
+        GameClock.Ticked -= Tick;
     }
 
     void Update()
@@ -75,22 +77,14 @@ public class PlayerController : MonoBehaviour
         if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
             ClickToMove();
 
-        // The tick clock. A while loop (not if) so a slow frame can never skip a tick.
-        tickTimer += Time.deltaTime;
-        while (tickTimer >= tickLength)
-        {
-            tickTimer -= tickLength;
-            Tick();
-        }
-
         // Slide from the previous tile toward the current one over the length of the tick.
-        transform.position = Vector3.Lerp(from, to, tickTimer / tickLength);
+        transform.position = Vector3.Lerp(from, to, GameClock.TickProgress);
 
         if (sprite)
         {
             // Pretend-velocity: it only tells the sprite which way we face and whether to play the walk animation.
             Vector3 step = to - from;
-            sprite.SetVelocity(step / tickLength);
+            sprite.SetVelocity(step / GameClock.TickLength);
         }
 
         // The true tile: always where the game counts us, fading out once we've stood still a while.
@@ -100,7 +94,7 @@ public class PlayerController : MonoBehaviour
         trueTile.SetAlpha(1f - Mathf.Clamp01((stillTime - trueTileFadeDelay) / 0.5f)); // half a second to fade
     }
 
-    // One game tick: move onto the next tile of the path, if there is one.
+    // One game tick (GameClock calls this): move onto the next tile of the path, if there is one.
     void Tick()
     {
         from = to;
@@ -112,7 +106,7 @@ public class PlayerController : MonoBehaviour
         if (path.Count > 0) to = TileCenter(path.Dequeue());
         TryInteract(); // this step may have brought us next to it
         if (path.Count == 0 && from == to) destination.Hide();
-        Ticked?.Invoke();
+        Stepped?.Invoke();
     }
 
     void ClickToMove()

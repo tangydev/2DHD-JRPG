@@ -9,7 +9,9 @@ using UnityEngine.Rendering.Universal;
 //  - The scroll wheel moves a *target* zoom; the actual zoom glides toward it the same way.
 //  - Zoom is interpolated in log space, so each scroll notch feels equally big near or far.
 //  - Zooming in also lowers the camera angle for a more cinematic view (like Octopath Traveler).
-//  - Keeps Depth of Field focused on the target, which gives the tilt-shift "diorama" blur.
+//  - Moves the Depth of Field blur so it starts just *behind* the target: faraway things go soft,
+//    while the player (and everything between them and the camera) stays sharp.
+//  - Holds the settings for trees and other sprites turning see-through near the player (see PixelSprite).
 // Runs before other scripts' LateUpdate so sprites face this frame's final camera rotation.
 [DefaultExecutionOrder(-100)]
 public class CameraController : MonoBehaviour
@@ -48,9 +50,25 @@ public class CameraController : MonoBehaviour
     public float minPitch = 8f;
     public float maxPitch = 80f;
 
-    [Header("Extras")]
-    [Tooltip("Global Volume with a Depth Of Field override. Its focus distance is kept on the target.")]
+    [Header("Distance blur (Depth Of Field on the Volume, Gaussian mode)")]
+    [Tooltip("Global Volume with a Depth Of Field override. Its blur is moved to start behind the target.")]
     public Volume volume;
+    [Tooltip("Things start to blur this far behind the player (world units). Keep it above ~2 so the player is never blurred.")]
+    public float blurStart = 4f;
+    [Tooltip("...and are fully blurred this much farther back.")]
+    public float blurRange = 25f;
+
+    [Header("See-through near the player")]
+    [Tooltip("Trees, torches and other objects closer to the player than this (in tiles) fade out.")]
+    public float fadeRadius = 2.5f;
+    [Range(0f, 1f), Tooltip("How solid a faded object stays. 0 = invisible, 1 = no fading.")]
+    public float fadedOpacity = 0.35f;
+    [Tooltip("Seconds to fade fully in or out.")]
+    public float fadeTime = 0.25f;
+    [Tooltip("Only fade objects on the camera's side of the player (the ones that could hide them).")]
+    public bool fadeOnlyInFront = false;
+
+    [Header("Extras")]
     [Tooltip("Sync frames to the monitor. Without it, motion can look uneven no matter how smooth the math is.")]
     public bool vSync = true;
 
@@ -59,6 +77,11 @@ public class CameraController : MonoBehaviour
     float yawTarget, yawVelocity;
     float pitchOffset, pitchOffsetTarget, pitchOffsetVelocity; // added on top of the zoom-based pitch
     DepthOfField depthOfField;
+
+    // The active camera controller, so sprites can read the fade settings and find the player.
+    public static CameraController Current { get; private set; }
+    void OnEnable() => Current = this;
+    void OnDisable() { if (Current == this) Current = null; }
 
     void Start()
     {
@@ -129,7 +152,14 @@ public class CameraController : MonoBehaviour
         // Orbit: start at the focus point and back away along the view direction.
         transform.SetPositionAndRotation(focusPoint - rotation * Vector3.forward * distance, rotation);
 
-        if (depthOfField) depthOfField.focusDistance.value = distance;
+        // 'distance' is how far the player is from the camera. Gaussian blur only blurs things farther than
+        // gaussianStart, so starting it behind the player keeps them (and anything in front) sharp.
+        if (depthOfField)
+        {
+            depthOfField.gaussianStart.value = distance + blurStart;
+            depthOfField.gaussianEnd.value = distance + blurStart + blurRange;
+            depthOfField.focusDistance.value = distance; // used only if you switch the Volume to Bokeh mode
+        }
     }
 
     // Preview the framing in the Scene view while you tweak values in Edit mode.
