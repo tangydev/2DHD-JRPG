@@ -14,7 +14,7 @@ public class TileGrid : MonoBehaviour
     public Transform target;
     [Tooltip("How many tiles the grid reaches in each direction from the target.")]
     public int radius = 20;
-    public Color lineColor = new(0f, 0f, 0f, 0.35f);
+    public Color lineColor = new(0f, 0f, 0f, 0.175f);
     public float lineWidth = 0.04f;
     public Color hoverColor = new(0f, 0f, 0f, 0.3f); // a soft 30% black, so the art shows through
 

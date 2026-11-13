@@ -56,8 +56,8 @@ public class PlayerController : MonoBehaviour
         // The grid + hover highlight. Added here if the scene doesn't already have one.
         if (!FindFirstObjectByType<TileGrid>()) gameObject.AddComponent<TileGrid>();
 
-        destination = TileMarker.Create("Destination Marker", TileMarker.Style.Corners, new Color(1f, 0.7f, 0.15f, 0.95f));
-        trueTile = TileMarker.Create("True Tile", TileMarker.Style.Outline, new Color(0.55f, 0.9f, 1f, 0.8f));
+        destination = TileMarker.Create("Destination Marker", TileMarker.Style.Corners, new Color(0.85f, 0.68f, 0.4f, 0.5f));
+        trueTile = TileMarker.Create("True Tile", TileMarker.Style.Outline, new Color(0.65f, 0.8f, 0.85f, 0.4f));
     }
 
     void Start()
