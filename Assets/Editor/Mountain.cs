@@ -89,7 +89,7 @@ public static class Mountain
 
     // One part of the terrain's look (grass, ramps or cliffs): an empty mesh that TileTerrain fills in,
     // textured by a SurfaceTexture.
-    static MeshFilter Part(string name, Transform parent, Material material, SurfaceTexture.Pattern pattern, Color color)
+    internal static MeshFilter Part(string name, Transform parent, Material material, SurfaceTexture.Pattern pattern, Color color)
     {
         var part = new GameObject(name);
         part.transform.SetParent(parent, false);
